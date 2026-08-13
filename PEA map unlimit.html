@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>วางแผนเส้นทางพิกัด & บันทึกรายงาน PEA new</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<!-- SheetJS Library สำหรับสร้างไฟล์ Excel (.xls) -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#17202a;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{max-width:1250px;margin:auto;padding:16px}.title{margin-bottom:14px}.title h1{margin:0;font-size:25px}.title p{margin:5px 0;color:#667}
+.layout{display:grid;grid-template-columns:430px 1fr;gap:16px}.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 4px 20px #0001}
+h2{font-size:17px;margin:0 0 12px}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.form-group{margin-bottom:9px}
+label{display:block;font-size:13px;color:#566;margin-bottom:5px}input{width:100%;padding:11px;border:1px solid #d7dde3;border-radius:10px;font-size:15px}
+input:focus{outline:0;border-color:#2878e8;box-shadow:0 0 0 3px #2878e820}
+button{border:0;border-radius:10px;padding:11px 13px;font-weight:700;cursor:pointer;font-size:14px}
+.add{background:#1769e0;color:#fff;width:100%;margin-top:10px}.loc{background:#edf4ff;color:#145bc2}.plan{background:#16a05d;color:#fff;width:100%;margin-top:9px}.clear{background:#fff0f0;color:#c62828}
+.del-btn{background:#ffebee;color:#d32f2f;padding:7px 11px!important;border:1px solid #ffcdd2}
+.del-btn:hover{background:#ffcdd2}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.mode{margin:13px 0;padding:11px;background:#f7f9fb;border-radius:11px}
+.mode label{display:flex;gap:8px;align-items:center;margin:7px 0;color:#222}.mode input{width:auto}
+.status{font-size:13px;color:#59636e;min-height:21px;margin:11px 0}.list{max-height:500px;overflow:auto}
+
+/* CSS สำหรับการเปลี่ยนสีคอลัมน์เป็นสีเขียวเมื่อยืนยันสำเร็จ */
+.item{display:grid;grid-template-columns:35px 1fr auto;gap:9px;align-items:center;padding:10px;border:1px solid #e1e5e9;border-radius:12px;margin:7px 0;transition:all 0.3s ease;}
+.item.completed{background-color:#e8f5e9;border-color:#81c784;color:#1b5e20;}
+
+.badge{width:31px;height:31px;border-radius:50%;background:#1769e0;color:#fff;display:grid;place-items:center;font-weight:800}
+.item.completed .badge{background:#2e7d32;}
+.item b{font-size:14px}.coord{font-size:11px;color:#69737c;margin-top:2px}.dist{font-size:11px;color:#16824a;margin-top:2px}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+.pea-box{display:flex;gap:4px;align-items:center;margin-top:6px;background:#f0f4f8;padding:4px 8px;border-radius:8px;}
+.pea-box input{padding:6px;font-size:13px;width:110px;}
+.pea-box button{padding:6px 10px;font-size:12px;background:#2e7d32;color:#fff;}
+.item.completed .pea-box{background:#c8e6c9;}
+.pea-status{font-size:12px;font-weight:bold;color:#2e7d32;display:flex;align-items:center;gap:4px;margin-top:4px;}
+.item button{padding:6px 8px;font-size:12px}
+.map{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px #0001}#map{height:760px}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.stat{background:#f7f9fb;border-radius:10px;padding:10px}.stat small{display:block;color:#68727c}.stat strong{font-size:17px}
+
+.folder-box{background:#f0f7ff;border:1px dashed #2878e8;border-radius:12px;padding:12px;margin-bottom:14px}
+.btn-folder{background:#34a853;color:#fff;width:100%}
+.btn-complete{background:#2e7d32;color:#fff;width:100%;margin-top:10px;font-size:15px;padding:13px;transition:all 0.3s;}
+.btn-complete:hover{background:#1b5e20;}
+.btn-cam{background:#ff9800;color:#fff}
+
+/* รูปแบบหมุดในแผนที่ */
+.turtle-marker-icon, .construction-marker-icon, .completed-marker-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  font-size: 18px;
+  line-height: 1;
+}
+.turtle-marker-icon {
+  border: 2px solid #2e7d32;
+  width: 36px !important;
+  height: 36px !important;
+  margin-left: -18px !important;
+  margin-top: -18px !important;
+  font-size: 22px;
+}
+.construction-marker-icon {
+  border: 2px solid #e65100;
+  width: 32px !important;
+  height: 32px !important;
+  margin-left: -16px !important;
+  margin-top: -16px !important;
+}
+.completed-marker-icon {
+  border: 3px solid #2e7d32;
+  background: #e8f5e9;
+  width: 36px !important;
+  height: 36px !important;
+  margin-left: -18px !important;
+  margin-top: -18px !important;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* Modal สำหรับตรวจสอบรูปภาพ */
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);justify-content:center;align-items:center;z-index:9999;}
+.modal-content{background:#fff;padding:20px;border-radius:16px;width:90%;max-width:450px;text-align:center}
+.preview-img{width:100%;max-height:350px;object-fit:contain;border-radius:10px;margin-bottom:15px;background:#000;border:1px solid #ddd;}
+.btn-confirm{background:#2e7d32;color:#fff;padding:12px 20px;font-size:16px;}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}#map{height:55vh;min-height:400px}.list{max-height:360px}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="title">
+  <h1>📍 วางแผนเส้นทางพิกัด & บันทึกรายงาน PEA new</h1>
+  <p>ระบบจัดลำดับเส้นทาง บันทึก PEA new ถ่ายภาพ และส่งออกรายงาน Excel</p>
+ </div>
+ <div class="layout">
+  <div class="card">
+   <!-- โฟลเดอร์สำหรับจัดเก็บไฟล์ -->
+   <div class="folder-box">
+    <h2>📁 โฟลเดอร์จัดเก็บไฟล์ในโทรศัพท์</h2>
+    <button class="btn-folder" onclick="selectDirectory()">📂 เลือกโฟลเดอร์บันทึกงาน</button>
+    <div id="folder-info" style="font-size:12px;color:#333;margin-top:6px;word-break:break-all;">ยังไม่ได้เลือกโฟลเดอร์ (ระบบจะดาวน์โหลดปกติ)</div>
+   </div>
+
+   <h2>1. เพิ่มพิกัด</h2>
+   <div class="form-group">
+    <label>ข้อความกำกับตำแหน่ง / ชื่อจุด</label>
+    <input id="label" type="text" placeholder="เช่น เสาไฟฟ้า A1, หม้อแปลง 2">
+   </div>
+   <div class="row">
+    <div><label>Latitude</label><input id="lat" type="number" step="any" placeholder="13.7563"></div>
+    <div><label>Longitude</label><input id="lng" type="number" step="any" placeholder="100.5018"></div>
+   </div>
+   <button class="add" onclick="addPoint()">＋ เพิ่มพิกัด</button>
+   <div class="tools">
+    <button class="loc" onclick="useMyLocation()">📍 ตำแหน่งปัจจุบันของฉัน (🐢)</button>
+    <button class="clear" onclick="clearAll()">ล้างทั้งหมด</button>
+   </div>
+
+   <div class="mode">
+    <b>จุดเริ่มต้นของการคำนวณเส้นทาง</b>
+    <label><input type="radio" name="start" value="current" checked> ตำแหน่งปัจจุบันของผู้ใช้งาน (🐢)</label>
+    <label><input type="radio" name="start" value="first"> พิกัดจุดแรกที่เพิ่ม</label>
+   </div>
+
+   <button class="plan" onclick="planRoute()">🚗 คำนวณระยะทางเรียงลำดับพิกัด (จุดใกล้สุดเป็นลำดับที่ 1)</button>
+
+   <!-- ปุ่มทำงานครบ -->
+   <button id="btn-complete" class="btn-complete" onclick="completeWork()">✅ ทำงานครบ (บันทึกรายงาน .xls)</button>
+
+   <div id="status" class="status"></div>
+
+   <div class="summary">
+    <div class="stat"><small>จำนวนจุดทั้งหมด</small><strong id="count">0</strong></div>
+    <div class="stat"><small>บันทึก PEA new ครบ</small><strong id="completed-count">0 / 0</strong></div>
+   </div>
+
+   <h2>2. ลำดับการเดินทาง & บันทึกข้อมูล</h2>
+   <div id="list" class="list"></div>
+  </div>
+  <div class="map"><div id="map"></div></div>
+ </div>
+</div>
+
+<!-- Input กล้องถ่ายรูประบบ -->
+<input type="file" id="native-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleNativeCamera(event)">
+
+<!-- Modal พรีวิวภาพถ่าย -->
+<div id="preview-modal" class="modal">
+ <div class="modal-content">
+  <h3>📸 ตรวจสอบภาพถ่าย</h3>
+  <img id="preview-img" class="preview-img" src="" alt="ภาพถ่าย">
+  <div style="display:flex;gap:10px;justify-content:center;">
+   <button class="btn-confirm" onclick="confirmAndSavePhoto()">✔️ ตกลง (ใช้รูปนี้)</button>
+   <button class="clear" onclick="cancelPreview()">✕ ถ่ายใหม่</button>
+  </div>
+ </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let dirHandle = null;
+let activePointIdForCam = null;
+let capturedBlob = null;
+let watchId = null;
+
+const map = L.map('map').setView([13.7563,100.5018], 6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+let points = [], markers = [], line = null, startPos = null, planned = [];
+let myLocationMarker = null;
+
+// 1. ไอคอนตำแหน่งปัจจุบันของผู้ใช้ 🐢
+const turtleIcon = L.divIcon({
+  className: 'turtle-marker-icon',
+  html: '🐢',
+  iconSize: [36, 36],
+  iconAnchor: [18, 18]
+});
+
+// 2. ไอคอนจุดพิกัดทั่วไป 🚧
+const constructionIcon = L.divIcon({
+  className: 'construction-marker-icon',
+  html: '🚧',
+  iconSize: [32, 32],
+  iconAnchor: [16, 16]
+});
+
+// 3. ไอคอนหมุดสีเขียว ยืนยัน PEA new สำเร็จ (🟢✔)
+const completedIcon = L.divIcon({
+  className: 'completed-marker-icon',
+  html: '🟢✔',
+  iconSize: [36, 36],
+  iconAnchor: [18, 18]
+});
+
+const $ = id => document.getElementById(id);
+function status(t){ $('status').textContent = t; }
+function valid(a,b){ return Number.isFinite(a) && Number.isFinite(b) && a>=-90 && a<=90 && b>=-180 && b<=180; }
+function hav(a,b){
+  const R = 6371, r = Math.PI/180, dLat = (b.lat-a.lat)*r, dLon = (b.lng-a.lng)*r;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+// เลือกโฟลเดอร์สำหรับบันทึกไฟล์
+async function selectDirectory() {
+  if ('showDirectoryPicker' in window) {
+    try {
+      dirHandle = await window.showDirectoryPicker();
+      $('folder-info').innerHTML = `<b>โฟลเดอร์ที่เลือก:</b> ${dirHandle.name}`;
+      status(`เลือกโฟลเดอร์ ${dirHandle.name} เรียบร้อยแล้ว`);
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert('เกิดข้อผิดพลาดในการเลือกโฟลเดอร์: ' + err.message);
+      }
+    }
+  } else {
+    alert('เบราว์เซอร์นี้ไม่รองรับการเลือกโฟลเดอร์โดยตรง ระบบจะบันทึกผ่านการดาวน์โหลดแทน');
+  }
+}
+
+async function saveBlobToFile(blob, fileName) {
+  if (dirHandle) {
+    try {
+      const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    } catch (err) {
+      console.error('ไม่สามารถบันทึกลงโฟลเดอร์ได้ กำลังใช้วิธีดาวน์โหลดแทน...', err);
+    }
+  }
+  
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+// ขออนุญาตและเรียกใช้พิกัดตำแหน่ง GPS อัตโนมัติเมื่อเปิดหน้า
+function requestLocationPermission() {
+  if (!navigator.geolocation) {
+    status('อุปกรณ์ไม่รองรับการระบุตำแหน่ง GPS');
+    return;
+  }
+  
+  status('กำลังขออนุญาตเข้าถึงตำแหน่งปัจจุบัน...');
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      startPos = { lat: position.coords.latitude, lng: position.coords.longitude };
+      if (myLocationMarker) {
+        myLocationMarker.setLatLng([startPos.lat, startPos.lng]);
+      } else {
+        myLocationMarker = L.marker([startPos.lat, startPos.lng], { icon: turtleIcon })
+          .addTo(map)
+          .bindPopup("🐢 <b>ตำแหน่งปัจจุบันของคุณ</b>");
+      }
+      map.setView([startPos.lat, startPos.lng], 14);
+      status(`ระบุตำแหน่งสำเร็จ: ${startPos.lat.toFixed(4)}, ${startPos.lng.toFixed(4)}`);
+      startTrackingLocation();
+    },
+    error => {
+      status('โปรดอนุญาตให้เข้าถึงตำแหน่งเพื่อใช้งานระบุตำแหน่งที่แม่นยำ');
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+// อัปเดตตำแหน่งปัจจุบันแบบ Real-time ด้วยไอคอน 🐢
+function startTrackingLocation() {
+  if (!navigator.geolocation) return;
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+  watchId = navigator.geolocation.watchPosition(p => {
+    startPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    if (myLocationMarker) {
+      myLocationMarker.setLatLng([startPos.lat, startPos.lng]);
+    } else {
+      myLocationMarker = L.marker([startPos.lat, startPos.lng], { icon: turtleIcon })
+        .addTo(map)
+        .bindPopup("🐢 <b>ตำแหน่งปัจจุบันของคุณ</b>");
+    }
+  }, err => {
+    status('ไม่สามารถระบุตำแหน่ง GPS ปัจจุบันได้');
+  }, {
+    enableHighAccuracy: true,
+    maximumAge: 3000,
+    timeout: 10000
+  });
+}
+
+function useMyLocation(){
+ if (!navigator.geolocation) return;
+ navigator.geolocation.getCurrentPosition(p => {
+  startPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  if (myLocationMarker) {
+    myLocationMarker.setLatLng([startPos.lat, startPos.lng]);
+  } else {
+    myLocationMarker = L.marker([startPos.lat, startPos.lng], { icon: turtleIcon })
+      .addTo(map)
+      .bindPopup("🐢 <b>ตำแหน่งปัจจุบันของคุณ</b>");
+  }
+  map.setView([startPos.lat, startPos.lng], 14);
+  document.querySelector('input[value=current]').checked = true;
+  status(`พบตำแหน่งปัจจุบัน: ${startPos.lat.toFixed(4)}, ${startPos.lng.toFixed(4)}`);
+ }, () => status('ไม่สามารถระบุตำแหน่ง GPS ปัจจุบันได้'));
+}
+
+function addPoint(){
+ const lat = Number($('lat').value), lng = Number($('lng').value);
+ const label = $('label').value.trim();
+ if(!valid(lat,lng)){ status('กรุณากรอก Latitude (-90 ถึง 90) และ Longitude (-180 ถึง 180)'); return; }
+ 
+ points.push({
+  id: Date.now(),
+  lat, lng, 
+  label: label || `จุดที่ ${points.length+1}`,
+  peaNew: '',
+  peaConfirmed: false,
+  imageFileName: null
+ });
+ $('lat').value=''; $('lng').value=''; $('label').value='';
+ planned = [];
+ render();
+ map.setView([lat,lng], Math.max(map.getZoom(), 12));
+ status('เพิ่มพิกัดแล้ว '+points.length+' จุด');
+}
+
+function removePoint(index){
+ points.splice(index,1);
+ planned = [];
+ clearLine();
+ render();
+ status('ลบจุดพิกัดเรียบร้อยแล้ว');
+}
+
+// ยืนยันการใส่ตัวเลข "PEA new"
+function confirmPea(id) {
+  const pt = points.find(p => p.id === id);
+  if (!pt) return;
+  
+  const inputEl = document.getElementById(`pea-input-${id}`);
+  const val = inputEl ? inputEl.value.trim() : '';
+  
+  if (!val) {
+    alert('กรุณากรอกตัวเลข PEA new ก่อนยืนยัน');
+    return;
+  }
+  
+  pt.peaNew = val;
+  pt.peaConfirmed = true; // ยืนยันสำเร็จ
+  
+  render();
+  status(`ยืนยัน PEA new: ${val} สำเร็จ (เปลี่ยนเป็นสีเขียวแล้ว)`);
+}
+
+function editPea(id) {
+  const pt = points.find(p => p.id === id);
+  if (!pt) return;
+  pt.peaConfirmed = false;
+  render();
+}
+
+function render(){
+ markers.forEach(m => map.removeLayer(m));
+ markers = [];
+ const show = planned.length ? planned : points;
+ 
+ show.forEach((p, i) => {
+  const n = i + 1;
+  const isConfirmed = p.peaConfirmed;
+  const statusBadge = isConfirmed ? '🟢 ยืนยัน PEA new เรียบร้อย ✔' : '🚧 รอการยืนยัน';
+  const peaText = p.peaNew ? `<br><b>PEA new:</b> ${p.peaNew}` : '';
+  
+  // เปลี่ยนจุดพิกัดใน google map / leaflet เป็นสีเขียว + เครื่องหมายถูกต้องเมื่อยืนยันสำเร็จ
+  const iconToUse = isConfirmed ? completedIcon : constructionIcon;
+  const m = L.marker([p.lat, p.lng], { icon: iconToUse }).addTo(map)
+    .bindPopup(`${isConfirmed ? '🟢' : '🚧'} <b>${p.label}</b> (ลำดับ ${n})<br>${statusBadge}${peaText}<br><b>พิกัด:</b> ${p.lat}, ${p.lng}`);
+  markers.push(m);
+ });
+ 
+ $('count').textContent = points.length;
+ const completedCount = points.filter(p => p.peaConfirmed).length;
+ $('completed-count').textContent = `${completedCount} / ${points.length}`;
+ 
+ $('list').innerHTML = '';
+ if(!show.length){ $('list').innerHTML = '<div style="color:#888;font-size:13px">ยังไม่มีพิกัด</div>'; return; }
+ 
+ show.forEach((p, i) => {
+   const prev = i === 0 ? (startPos || null) : show[i-1];
+   const d = prev ? hav(prev, p) : 0;
+   const el = document.createElement('div');
+   const isDone = p.peaConfirmed;
+   
+   // คอลัมน์พิกัดนั้นเป็น "สีเขียว" เมื่อยืนยัน PEA new เสร็จ
+   el.className = `item ${isDone ? 'completed' : ''}`;
+   const originalIndex = points.findIndex(pt => pt.id === p.id);
+   const hasImg = p.imageFileName ? `✅ ${p.imageFileName}` : '📷 ถ่ายรูป';
+   
+   let peaControlHtml = '';
+   if (p.peaConfirmed) {
+     peaControlHtml = `
+       <div class="pea-status">
+         <span>ถูกต้อง ✔ PEA new: <b>${p.peaNew}</b></span>
+         <button style="padding:2px 6px;font-size:11px;background:#666;color:#fff;" onclick="editPea(${p.id})">แก้ไข</button>
+       </div>
+     `;
+   } else {
+     peaControlHtml = `
+       <div class="pea-box">
+         <input type="text" id="pea-input-${p.id}" value="${p.peaNew || ''}" placeholder="PEA new">
+         <button onclick="confirmPea(${p.id})">ถูกต้อง ✔</button>
+       </div>
+     `;
+   }
+
+   el.innerHTML = `
+    <div class="badge">${i+1}</div>
+    <div>
+      <b>${isDone ? '🟢' : '🚧'} ${p.label} ${isDone ? 'ถูกต้อง ✔' : ''}</b>
+      <div class="coord">${p.lat}, ${p.lng}</div>
+      ${prev ? `<div class="dist">ห่างจากจุดก่อนหน้า ${d.toFixed(2)} กม.</div>` : ''}
+      ${peaControlHtml}
+    </div>
+    <div class="btn-group">
+      <button class="btn-cam" onclick="triggerNativeCamera(${p.id})">${hasImg}</button>
+      <button class="loc" onclick="navigate(${p.lat},${p.lng})">นำทาง Google Maps</button>
+      <button class="del-btn" onclick="removePoint(${originalIndex !== -1 ? originalIndex : i})">ลบ</button>
+    </div>`;
+   $('list').appendChild(el);
+ });
+}
+
+function clearLine(){ if(line){ map.removeLayer(line); line = null; } }
+
+function getStart(){
+ const mode = document.querySelector('input[name=start]:checked').value;
+ if(mode === 'first' && points.length) return { lat: points[0].lat, lng: points[0].lng };
+ return startPos;
+}
+
+// คำนวณระยะทางจากตำแหน่งปัจจุบันและเรียงพิกัดใกล้สุดเป็นลำดับที่ 1
+function planRoute(){
+ if(points.length < 2){ status('กรุณาเพิ่มอย่างน้อย 2 พิกัดเพื่อจัดลำดับ'); return; }
+ let start = getStart();
+ if(!start){ start = { lat: points[0].lat, lng: points[0].lng }; document.querySelector('input[value=first]').checked = true; }
+ let remaining = [...points], cur = start, out = [];
+ while(remaining.length){
+  let best = 0, bestD = Infinity;
+  remaining.forEach((p, i) => { const d = hav(cur, p); if(d < bestD){ bestD = d; best = i; } });
+  const next = remaining.splice(best, 1)[0];
+  next.fromDistance = bestD;
+  out.push(next);
+  cur = next;
+ }
+ planned = out;
+ clearLine();
+ render();
+ drawRoadRoute();
+ status(`คำนวณระยะทางเรียบร้อย: พิกัดใกล้ตำแหน่งปัจจุบันมากที่สุดเป็นลำดับที่ 1`);
+}
+
+async function drawRoadRoute(){
+ if(planned.length < 2) return;
+ const coords = planned.map(p => `${p.lng},${p.lat}`).join(';');
+ const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
+ try{
+  const r = await fetch(url), d = await r.json();
+  if(d.code === 'Ok'){
+   line = L.geoJSON(d.routes[0].geometry, { weight: 5, color: '#1769e0' }).addTo(map);
+   map.fitBounds(line.getBounds().pad(.08));
+  }
+ }catch(e){}
+}
+
+function navigate(lat, lng){
+ window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`, '_blank');
+}
+
+// ถ่ายรูป
+function triggerNativeCamera(pointId) {
+  activePointIdForCam = pointId;
+  const input = $('native-camera-input');
+  input.value = '';
+  input.click();
+}
+
+function handleNativeCamera(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  capturedBlob = file;
+  const objectUrl = URL.createObjectURL(file);
+  $('preview-img').src = objectUrl;
+  $('preview-modal').style.display = 'flex';
+}
+
+async function confirmAndSavePhoto() {
+  if (!capturedBlob || !activePointIdForCam) return;
+
+  const listData = planned.length ? planned : points;
+  const idx = listData.findIndex(p => p.id === activePointIdForCam);
+  const pt = points.find(p => p.id === activePointIdForCam);
+  
+  const fileName = `IMG_NO${idx + 1}_${pt.label.replace(/\s+/g, '_')}.jpg`;
+
+  status(`กำลังบันทึกรูปภาพ ${fileName}...`);
+  const success = await saveBlobToFile(capturedBlob, fileName);
+
+  if (success) {
+    pt.imageFileName = fileName;
+    alert(`บันทึกภาพ "${fileName}" เรียบร้อยแล้ว`);
+    render();
+    $('preview-modal').style.display = 'none';
+    status(`บันทึกรูปภาพ ${fileName} สำเร็จแล้ว`);
+  }
+}
+
+function cancelPreview() {
+  $('preview-modal').style.display = 'none';
+  capturedBlob = null;
+  status('ยกเลิกการถ่ายภาพ');
+}
+
+// ปุ่ม “ทำงานครบ” : รวบรวมข้อมูล Export เป็นไฟล์ .xls (ชื่อไฟล์ dd/mm/yyyy.xls) และรีเซ็ตหน้า
+async function completeWork() {
+ if (!points.length) {
+  return alert('ยังไม่มีข้อมูลพิกัดในระบบ');
+ }
+
+ const listData = planned.length ? planned : points;
+ const excelRows = listData.map((pt, idx) => ({
+  'ลำดับ': idx + 1,
+  'พิกัด (Latitude, Longitude)': `${pt.lat}, ${pt.lng}`,
+  'ข้อความที่กรอก': pt.label,
+  'ตัวเลข PEA new': pt.peaNew || 'ยังไม่ได้ระบุ',
+  'ไฟล์รูปภาพ': pt.imageFileName || 'ไม่มีรูปภาพ'
+ }));
+
+ const worksheet = XLSX.utils.json_to_sheet(excelRows);
+ const workbook = XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(workbook, worksheet, "รายงานการปฏิบัติงาน");
+
+ const wbout = XLSX.write(workbook, { bookType: 'xls', type: 'array' });
+ const excelBlob = new Blob([wbout], { type: 'application/vnd.ms-excel' });
+
+ // ตั้งชื่อไฟล์เป็น dd/mm/yyyy (ใช้รูปแบบ dd-mm-yyyy เพื่อให้บันทึกเป็นชื่อไฟล์ในระบบได้)
+ const today = new Date();
+ const dd = String(today.getDate()).padStart(2, '0');
+ const mm = String(today.getMonth() + 1).padStart(2, '0');
+ const yyyy = today.getFullYear();
+ const fileName = `${dd}-${mm}-${yyyy}.xls`;
+
+ status(`กำลังรวบรวมข้อมูลและส่งออกรายงาน ${fileName}...`);
+ const success = await saveBlobToFile(excelBlob, fileName);
+
+ if (success) {
+  alert(`ทำงานครบถ้วน! บันทึกรายงาน "${fileName}" เรียบร้อยแล้ว ระบบจะรีเซ็ตกลับไปหน้าแรกเพื่อเริ่มใหม่`);
+  resetToInitialState();
+ }
+}
+
+// รีเซ็ตหน้าแรกเพื่อใช้งานครั้งถัดไป
+function resetToInitialState() {
+ points = [];
+ planned = [];
+ markers.forEach(m => map.removeLayer(m));
+ markers = [];
+ clearLine();
+ $('lat').value = '';
+ $('lng').value = '';
+ $('label').value = '';
+ render();
+ if (startPos) {
+  map.setView([startPos.lat, startPos.lng], 14);
+ } else {
+  map.setView([13.7563, 100.5018], 6);
+ }
+ status('รีเซ็ตระบบพร้อมสำหรับใช้งานครั้งถัดไป');
+}
+
+function clearAll(){
+ resetToInitialState();
+ status('ล้างข้อมูลทั้งหมดแล้ว');
+}
+
+map.on('click', e => {
+ $('lat').value = e.latlng.lat.toFixed(6);
+ $('lng').value = e.latlng.lng.toFixed(6);
+ status('เลือกพิกัดจากแผนที่แล้ว กด “เพิ่มพิกัด”');
+});
+
+// เริ่มระบบขออนุญาตตำแหน่งและติดตาม GPS ทันทีที่โหลดหน้าเว็บ
+requestLocationPermission();
+render();
+</script>
+</body>
+</html>
